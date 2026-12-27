@@ -166,6 +166,21 @@ export function readoutOf(part, { start, checks, down, unknown, kind }, now) {
   return lines;
 }
 
+/**
+ * When Soroscan was last asked, from GitHub's list of runs, the newest first.
+ * A run that waits is done with asking, and only pauses before the next one.
+ */
+export function lastCheckOf(runs, now) {
+  const last = runs.find(
+    ({ status, conclusion }) =>
+      status === "waiting" || conclusion === "success",
+  );
+  return (
+    last &&
+    `Last check ${durationOf(Math.max(now - inSeconds(last.created_at), 1))} ago`
+  );
+}
+
 /** Since when it is measured, and until when if nothing came for days. */
 export function periodOf({ days, publishedAt }, now) {
   const [first] = days.keys();

@@ -153,6 +153,10 @@ p a {
   text-underline-offset: 3px;
 }
 
+#last-check {
+  white-space: nowrap;
+}
+
 :focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 4px;

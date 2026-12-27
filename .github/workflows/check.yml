@@ -2,8 +2,9 @@ name: Check
 
 on:
   schedule:
-    # never at the full hour, when GitHub has the most to do
-    - cron: "3-58/5 * * * *"
+    # begins again after a break; every check starts the next one, because
+    # GitHub starts timed runs hours late or not at all
+    - cron: "3-58/15 * * * *"
   push:
     branches: [main]
   workflow_dispatch:
@@ -53,3 +54,21 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  next:
+    needs: check
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # its wait timer is the pause between two checks, and keeps no machine busy
+    environment:
+      name: pause
+      deployment: false
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 tools/next_check.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

@@ -12,7 +12,9 @@ This repository measures it, keeps the record, and publishes the page. All of th
 | API | `https://api.soroscan.io/status` answers with its JSON |
 | Data | the newest ledger that the API knows is at most 10 minutes old |
 
-Every few minutes [a workflow](.github/workflows/check.yml) asks for all three. Something is down when three tries in a row fail, 20 seconds apart. An answer that takes longer than 15 seconds, that is not what it should be, or that sends to another address is a failed try.
+Every five minutes or so [a workflow](.github/workflows/check.yml) asks for all three. GitHub can start it by a timer, but is often hours late with that. So each run starts the next one after a break of four minutes, and the timer only begins again when that broke off.
+
+Something is down when three tries in a row fail, 20 seconds apart. An answer that takes longer than 15 seconds, that is not what it should be, or that sends to another address is a failed try.
 
 It is down from the first of the three failed tries until the first check that finds it working again. In truth both happened a little earlier, by up to the time between two checks.
 
@@ -53,11 +55,15 @@ Choose Watch, Custom, Issues at the top of this repository. Whenever something g
 ## What it cannot see
 
 - What happens between two checks. Something that is down for only a few minutes can go unnoticed, and less than 40 seconds always does.
-- Anything while GitHub itself has trouble. It starts the checks when it finds the time, sometimes late and sometimes not at all, so the number of checks stands beside every day.
+- Anything while GitHub itself has trouble. Then checks come late or not at all, so the number of checks stands beside every day.
 - Whether it works from where you are. The checks ask from the machines of GitHub only. The first line of the page asks from your own browser instead, but a browser does not tell a page whether another website answered with an error. For that it relies on the last check.
 - Whether everything on the website is right. It looks whether the pages, the API and new data are there, and not at every number.
 
 GitHub deletes its list of runs after 90 days. From then on the number of checks of a day stands only here.
+
+## If you want one of your own
+
+The break between two checks is the wait timer of an environment: under Settings, Environments, make one with the name `pause` and let it wait 4 minutes. Without it no run starts another one. To stop the checks, disable the workflow in the list of workflows.
 
 ## Development
 

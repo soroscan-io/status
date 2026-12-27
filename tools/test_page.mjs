@@ -8,6 +8,7 @@ const source = readFileSync(
 );
 const {
   historyOf,
+  lastCheckOf,
   periodOf,
   readoutOf,
   readRecord,
@@ -41,6 +42,34 @@ const kindsOf = (record, part, count, now = NOON) =>
   historyOf(record, part.id, now)
     .days.slice(-count)
     .map(({ kind }) => kind);
+
+test("the last check is the newest one that is done with asking", () => {
+  const run = (status, created_at, conclusion = null) => ({
+    status,
+    conclusion,
+    created_at,
+  });
+  const good = run("completed", "2027-01-10T11:50:20Z", "success");
+  const others = [
+    run("pending", "2027-01-10T11:59:00Z"),
+    run("in_progress", "2027-01-10T11:58:00Z"),
+    run("completed", "2027-01-10T11:57:00Z", "cancelled"),
+    run("completed", "2027-01-10T11:56:00Z", "failure"),
+  ];
+  assert.equal(lastCheckOf([], NOON), undefined);
+  assert.equal(lastCheckOf(others, NOON), undefined);
+  assert.equal(
+    lastCheckOf([...others, good], NOON),
+    "Last check 10 minutes ago",
+  );
+  const paused = run("waiting", "2027-01-10T11:57:00Z");
+  assert.equal(
+    lastCheckOf([others[0], paused, good], NOON),
+    "Last check 3 minutes ago",
+  );
+  // the clock of a visitor can be behind
+  assert.equal(lastCheckOf([paused], NOON - 600), "Last check 1 minute ago");
+});
 
 test("a share is cut and never rounded up", () => {
   assert.equal(shareOf(90 * 86_400, 0), "100%");
