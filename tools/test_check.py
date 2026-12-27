@@ -71,7 +71,7 @@ class RunTest(unittest.TestCase):
     git(machine, "clone", "--quiet", "--depth", "1", f"file://{self.origin}", ".")
     return machine
 
-  def run_once(self, moment=None, event="schedule", is_published=True):
+  def run_once(self, moment=None, event="schedule", actor="somebody", is_published=True):
     """One run on a machine of its own. Says whether it wants the page to be published."""
     if moment:
       self.clock.set(moment)
@@ -84,6 +84,7 @@ class RunTest(unittest.TestCase):
       "GITHUB_REPOSITORY": "soroscan-io/status",
       "GITHUB_TOKEN": "secret",
       "GITHUB_EVENT_NAME": event,
+      "GITHUB_ACTOR": actor,
       "GITHUB_OUTPUT": str(output),
     }
     with patch.dict(os.environ, environment), patch("builtins.print", self.printed):
@@ -403,6 +404,7 @@ class PublishTest(RunTest):
     self.assertTrue(self.run_once(event="push"))
     self.assertTrue(self.run_once(event="workflow_dispatch"))
     self.assertFalse(self.run_once())
+    self.assertFalse(self.run_once(event="workflow_dispatch", actor=check.BOT))
 
   def test_publishes_again_when_the_run_before_did_not_get_that_far(self):
     self.run_once(event="push", is_published=False)

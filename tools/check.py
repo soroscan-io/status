@@ -52,7 +52,9 @@ class GitHub:
     )
     try:
       with urlopen(request, timeout=30) as answer:
-        return json.load(answer)
+        text = answer.read()
+        # a run is started without a word
+        return json.loads(text) if text else None
     except (OSError, ValueError, HTTPException) as error:
       raise Unavailable(f"{method} {resource}: {error}") from error
 
@@ -71,6 +73,13 @@ class GitHub:
   def last_run_worked(self):
     runs = self.runs(status="completed", per_page=1)
     return bool(runs) and runs[0]["conclusion"] == "success"
+
+  def newest_run(self):
+    """The run that was started last, unless somebody called it off."""
+    return next(run for run in self.runs(per_page=20) if run["conclusion"] != "cancelled")
+
+  def start_run(self):
+    self.ask("POST", f"{WORKFLOW}/dispatches", {"ref": "main"})
 
   def runs(self, **query):
     return self.ask("GET", f"{WORKFLOW}/runs", branch="main", **query)["workflow_runs"]
@@ -93,6 +102,10 @@ class GitHub:
 
   def comment(self, number, text):
     self.ask("POST", f"issues/{number}/comments", {"body": text})
+
+
+def connect():
+  return GitHub(os.environ["GITHUB_API_URL"], os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_TOKEN"])
 
 
 def attempt(step, *arguments):
@@ -232,7 +245,7 @@ def push(tries):
 
 
 def main():
-  github = GitHub(os.environ["GITHUB_API_URL"], os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_TOKEN"])
+  github = connect()
   before, days = record.read_incidents(), record.read_days()
   found = measure.measure()
 
@@ -247,8 +260,9 @@ def main():
   has_changed = keep(subject(before, incidents, new_days))
   attempt(tell, github, issues or [], incidents)
 
-  is_scheduled = os.environ["GITHUB_EVENT_NAME"] == "schedule"
-  must_publish = has_changed or not is_scheduled or not attempt(github.last_run_worked)
+  # nobody asked for it, the clock or the run before did
+  is_routine = os.environ["GITHUB_EVENT_NAME"] == "schedule" or os.environ["GITHUB_ACTOR"] == BOT
+  must_publish = has_changed or not is_routine or not attempt(github.last_run_worked)
   with open(os.environ["GITHUB_OUTPUT"], "a") as output:
     print(f"publish={'true' if must_publish else 'false'}", file=output)
 

@@ -1,6 +1,7 @@
 import {
   axisOf,
   historyOf,
+  lastCheckOf,
   PARTS,
   periodOf,
   readoutOf,
@@ -12,8 +13,11 @@ import {
 const WEBSITE = "https://soroscan.io/";
 const API = "https://api.soroscan.io/status";
 const ISSUES = "https://github.com/soroscan-io/status/issues";
+const RUNS =
+  "https://api.github.com/repos/soroscan-io/status/actions/workflows/check.yml/runs?branch=main&per_page=5";
 const PATIENCE = 15_000;
 const A_MINUTE = 60_000;
+const RUNS_STAY = 180; // seconds; GitHub answers each visitor 60 times an hour
 const SHOWN_STORIES = 10;
 
 const CLOCK = new Intl.DateTimeFormat("en-US", {
@@ -28,6 +32,8 @@ const copyOf = (id) => find(`#${id}`).content.firstElementChild.cloneNode(true);
 
 const rows = PARTS.map(makeRow);
 let record;
+let runs = [];
+let askedForRuns = 0;
 let showsAllStories = false;
 
 const ask = (url, options) =>
@@ -68,6 +74,16 @@ async function loadRecord() {
     days,
     Date.parse(answers[1].headers.get("last-modified")) / 1000,
   );
+}
+
+async function loadRuns() {
+  if (now() - askedForRuns >= RUNS_STAY) {
+    askedForRuns = now();
+    const answer = await ask(RUNS);
+    if (answer.ok) {
+      runs = (await answer.json()).workflow_runs;
+    }
+  }
 }
 
 function lineOf(text) {
@@ -213,6 +229,13 @@ function showRecord() {
   }
 }
 
+function showLastCheck() {
+  const text = lastCheckOf(runs, now());
+  const link = find("#last-check");
+  link.hidden = text === undefined;
+  link.textContent = text ?? "";
+}
+
 function showVerdict({ isGood, text, note }) {
   const verdict = find("#verdict");
   // a screen reader says it again whenever it is set
@@ -225,6 +248,7 @@ function showVerdict({ isGood, text, note }) {
 
 async function refresh() {
   const looking = look();
+  loadRuns().then(showLastCheck, showLastCheck);
   record = await loadRecord().catch(() => record);
   showRecord();
   const finding = await looking;

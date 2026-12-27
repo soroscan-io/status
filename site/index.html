@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' https://soroscan.io https://api.soroscan.io; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' https://soroscan.io https://api.soroscan.io https://api.github.com; base-uri 'none'; form-action 'none'"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Soroscan status</title>
@@ -71,7 +71,14 @@
       <div id="record" hidden>
         <section>
           <h2>The last 90 days</h2>
-          <p id="period"></p>
+          <p>
+            <span id="period"></span>
+            <a
+              id="last-check"
+              href="https://github.com/soroscan-io/status/actions/workflows/check.yml"
+              hidden
+            ></a>
+          </p>
           <div id="parts"></div>
         </section>
         <section>

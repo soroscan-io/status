@@ -128,7 +128,8 @@ class Soroscan(Server):
 class GitHub(Server):
   """Keeps runs, issues and comments the way GitHub does.
 
-  A request whose start stands in `fails` is not done at all, and one in
+  A run that is started only stands in the list. A request whose start stands
+  in `fails` is not done at all, and one in
   `goes_silent` is done, but nobody hears of it. With `lists_everybody` it does
   not care whose issues were asked for.
   """
@@ -141,10 +142,10 @@ class GitHub(Server):
     self.fails, self.goes_silent = [], []
     self.lists_everybody = False
 
-  def add_run(self, moment, conclusion="success", branch="main"):
-    self.runs.insert(
-      0, {"created_at": moment, "status": "completed", "conclusion": conclusion, "head_branch": branch}
-    )
+  def add_run(self, moment, conclusion="success", branch="main", status="completed"):
+    run = {"id": 1000 + len(self.runs), "created_at": moment, "status": status, "conclusion": conclusion}
+    self.runs.insert(0, {**run, "head_branch": branch})
+    return self.runs[0]
 
   def add_issue(self, title, body, user, labels=()):
     issue = {"number": len(self.issues) + 1, "title": title, "body": body, "state": "open", "user": user}
@@ -164,6 +165,8 @@ class GitHub(Server):
     answer = self.act(request.replace("/repos/soroscan-io/status", ""), query, content)
     if any(request.startswith(start) for start in self.goes_silent):
       return cut_off(handler)
+    if answer is None:
+      return send(handler, 204, "text/plain", "")
     send(handler, 200, "application/json", json.dumps(answer))
 
   def act(self, request, query, content):
@@ -171,6 +174,9 @@ class GitHub(Server):
       return {"created_at": self.created_at}
     if request == "GET /actions/workflows/check.yml/runs":
       return self.list_runs(**query)
+    if request == "POST /actions/workflows/check.yml/dispatches":
+      self.add_run(record.written(self.clock.now()), conclusion=None, branch=content["ref"], status="queued")
+      return None
     if request == "GET /issues":
       found = [
         issue
@@ -195,13 +201,13 @@ class GitHub(Server):
       if comment["issue"] == number and comment["updated_at"] >= query["since"]
     ][: int(query["per_page"])]
 
-  def list_runs(self, branch, per_page, status, created="0..9", page="1"):
+  def list_runs(self, branch, per_page, status=None, created="0..9", page="1"):
     first, last = created.split("..")
     found = [
       run
       for run in self.runs
       if run["head_branch"] == branch
-      and status in (run["status"], run["conclusion"])
+      and status in (None, run["status"], run["conclusion"])
       and first <= run["created_at"] <= last
     ]
     start = (int(page) - 1) * int(per_page)
