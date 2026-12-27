@@ -97,6 +97,11 @@ class MeasureTest(unittest.TestCase):
     self.assert_problem("/", fakes.dripping, "website", "took longer than 0.2 seconds")
     self.assert_problem("/status", fakes.dripping, "api", "took longer than 0.2 seconds")
 
+  def test_tells_a_server_that_is_silent_from_one_that_cannot_be_reached(self):
+    self.change(PATIENCE=0.4)
+    self.assert_problem("/", fakes.silent, "website", "connected, but no answer within 0.4 seconds")
+    self.assertEqual(measure.in_words(URLError(socket.timeout())), "no connection within 0.4 seconds")
+
   def test_nobody_answers(self):
     self.soroscan.close()
     self.assertEqual(self.found(), {"website": ("connection failed", 0), "api": ("connection failed", 0)})
