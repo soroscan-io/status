@@ -1,0 +1,55 @@
+name: Check
+
+on:
+  schedule:
+    # never at the full hour, when GitHub has the most to do
+    - cron: "3-58/5 * * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+# a second run would open the same issue and push the same line again
+concurrency:
+  group: check
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+      issues: write
+    outputs:
+      publish: ${{ steps.check.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main # with what the run before has just pushed
+      - id: check
+        run: python3 tools/check.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - if: steps.check.outputs.publish == 'true'
+        run: mkdir _site && cp site/* incidents.csv days.csv _site
+      - if: steps.check.outputs.publish == 'true'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  publish:
+    needs: check
+    if: needs.check.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
