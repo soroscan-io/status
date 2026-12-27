@@ -56,7 +56,7 @@ Choose Watch, Custom, Issues at the top of this repository. Whenever something g
 
 - What happens between two checks. Something that is down for only a few minutes can go unnoticed, and less than 40 seconds always does.
 - Anything while GitHub itself has trouble. Then checks come late or not at all, so the number of checks stands beside every day.
-- Whether it works from where you are. The checks ask from the machines of GitHub only. The first line of the page asks from your own browser instead, but a browser does not tell a page whether another website answered with an error. For that it relies on the last check.
+- Whether it works from where you are. The checks ask from the machines of GitHub only, which stand in the networks of Microsoft and Amazon. When the way from there to Soroscan is cut, that counts as down, even if everybody else can reach it. The log of a check says in which region its machine stood. The first line of the page asks from your own browser instead, but a browser does not tell a page whether another website answered with an error. For that it relies on the last check.
 - Whether everything on the website is right. It looks whether the pages, the API and new data are there, and not at every number.
 
 GitHub deletes its list of runs after 90 days. From then on the number of checks of a day stands only here.

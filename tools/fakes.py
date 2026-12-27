@@ -82,6 +82,12 @@ def cut_off(handler):
   handler.close_connection = True
 
 
+def silent(handler):
+  """Takes the question, and says nothing for a while."""
+  time.sleep(1)
+  handler.close_connection = True
+
+
 def dripping(handler):
   """Sends something all the time, but never gets to the end."""
   handler.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n")

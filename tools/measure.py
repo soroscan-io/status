@@ -65,7 +65,8 @@ def patience():
     raise Problem(f"took longer than {PATIENCE} seconds")
 
   signal.signal(signal.SIGALRM, give_up)
-  signal.setitimer(signal.ITIMER_REAL, PATIENCE)
+  # a little later than the connection, which can tell what it waited for
+  signal.setitimer(signal.ITIMER_REAL, PATIENCE * 1.1)
   try:
     yield
   finally:
@@ -75,7 +76,11 @@ def patience():
 def in_words(error):
   if isinstance(error, HTTPError):
     return f"answered with error {error.code}"
+  if isinstance(error, socket.timeout):
+    return f"connected, but no answer within {PATIENCE} seconds"
   cause = getattr(error, "reason", error)
+  if isinstance(cause, socket.timeout):
+    return f"no connection within {PATIENCE} seconds"
   if isinstance(cause, ssl.SSLCertVerificationError):
     return "certificate not valid"
   if isinstance(cause, socket.gaierror):
@@ -85,8 +90,9 @@ def in_words(error):
 
 def ask(url, method="GET"):
   """The type and the text of one answer."""
+  request = Request(url, method=method, headers={"User-Agent": AGENT})
   try:
-    with patience(), OPENER.open(Request(url, method=method, headers={"User-Agent": AGENT})) as answer:
+    with patience(), OPENER.open(request, timeout=PATIENCE) as answer:
       if answer.status != 200:
         raise Problem(f"answered with code {answer.status}")
       return answer.headers.get_content_type(), answer.read().decode("utf-8", "replace")
