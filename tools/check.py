@@ -2,6 +2,9 @@
 
 It measures, writes down what changed, commits that, and tells it in an issue.
 What a run could not finish is done by the next one.
+
+One machine alone can be cut off from Soroscan. So when a part goes down, the
+first machine only hands on what it found, and a second one does all the rest.
 """
 
 import csv
@@ -146,7 +149,7 @@ def report(incidents):
     [
       *lines,
       "",
-      f"Three tries in a row failed. This issue is closed as soon as it works again. [How it is measured]({README})",
+      f"Two machines tried three times each. This issue is closed as soon as it works again. [How it is measured]({README})",
       "",
       "<!-- incidents",
       *rows,
@@ -244,13 +247,40 @@ def push(tries):
     push(tries - 1)
 
 
+def hand_on(found):
+  """What the first machine found, for the second one."""
+  return json.dumps({part: (record.written(at), problem) for part, (at, problem) in found.items()})
+
+
+def with_first_look(text, found):
+  """What both machines found together."""
+  first = {part: measure.Finding(record.moment_of(at), problem) for part, (at, problem) in json.loads(text).items()}
+  together = measure.agreed(first, found)
+  for part, (_, problem) in first.items():
+    if problem and part in together and not together[part].problem:
+      print(f"::notice::{part}: {problem} on the first machine, but this one got through")
+  return together
+
+
+def give_out(name, value):
+  with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+    print(f"{name}={value}", file=output)
+
+
 def main():
   github = connect()
   before, days = record.read_incidents(), record.read_days()
   found = measure.measure()
 
   issues = attempt(github.open_issues)
-  incidents = record.updated(linked(before, issues or []), found)
+  known = linked(before, issues or [])
+  first_look = os.environ["FIRST_LOOK"]
+  if first_look:
+    found = with_first_look(first_look, found)
+  elif record.newly_down(known, found):
+    return give_out("first_look", hand_on(found))
+
+  incidents = record.updated(known, found)
   if issues is not None:
     incidents = with_issue(github, incidents)
   new_days = finished_days(github, days, incidents)
@@ -263,8 +293,7 @@ def main():
   # nobody asked for it, the clock or the run before did
   is_routine = os.environ["GITHUB_EVENT_NAME"] == "schedule" or os.environ["GITHUB_ACTOR"] == BOT
   must_publish = has_changed or not is_routine or not attempt(github.last_run_worked)
-  with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-    print(f"publish={'true' if must_publish else 'false'}", file=output)
+  give_out("publish", "true" if must_publish else "false")
 
 
 if __name__ == "__main__":

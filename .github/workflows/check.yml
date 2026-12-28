@@ -19,20 +19,25 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
+    permissions: &permissions
       actions: read
       contents: write
       issues: write
-    outputs:
+    outputs: &outputs
+      first_look: ${{ steps.check.outputs.first_look }}
       publish: ${{ steps.check.outputs.publish }}
-    steps:
+    steps: &steps
       - uses: actions/checkout@v7
         with:
           ref: main # with what the run before has just pushed
       - id: check
         run: python3 tools/check.py
         env:
+          FIRST_LOOK: ${{ needs.check.outputs.first_look }} # only the second machine gets one
           GITHUB_TOKEN: ${{ github.token }}
+      # whoever looks for the place where the way is cut needs to know its beginning
+      - if: steps.check.outputs.first_look != ''
+        run: curl --silent --max-time 10 https://checkip.amazonaws.com || true
       - if: steps.check.outputs.publish == 'true'
         run: mkdir _site && cp site/* incidents.csv days.csv _site
       - if: steps.check.outputs.publish == 'true'
@@ -40,9 +45,21 @@ jobs:
         with:
           path: _site
 
-  publish:
+  # nothing is down before a second machine could not reach it either. GitHub's
+  # Linux stands at Microsoft or Amazon, its Macs only at Microsoft
+  again:
     needs: check
-    if: needs.check.outputs.publish == 'true'
+    if: needs.check.outputs.first_look != ''
+    runs-on: macos-latest
+    timeout-minutes: 10
+    permissions: *permissions
+    outputs: *outputs
+    steps: *steps
+
+  publish:
+    needs: [check, again]
+    # the second machine is only there when the first one found something
+    if: ${{ !cancelled() && (needs.check.outputs.publish == 'true' || needs.again.outputs.publish == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -56,7 +73,7 @@ jobs:
         uses: actions/deploy-pages@v5
 
   next:
-    needs: check
+    needs: [check, again]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

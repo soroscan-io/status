@@ -6,6 +6,7 @@ from urllib.error import URLError
 
 import fakes
 import measure
+import record
 
 
 class MeasureTest(unittest.TestCase):
@@ -130,6 +131,29 @@ class MeasureTest(unittest.TestCase):
   def test_one_look_at_old_data_is_not_enough(self):
     self.soroscan.answers["/status"] = [self.soroscan.status(age=900), fakes.cut_off]
     self.assertEqual(self.found(), {"website": ("works", 0), "api": ("works", 0)})
+
+
+class AgreedTest(unittest.TestCase):
+  def test_works_when_one_got_through_and_is_down_when_none_did(self):
+    good, bad, later_good, later_bad = (
+      measure.Finding(record.moment_of(f"2026-12-29T10:{minute}:00Z"), problem)
+      for minute, problem in [("03", ""), ("03", "one reason"), ("07", ""), ("07", "another reason")]
+    )
+    down = later_bad._replace(at=bad.at)
+    for first, second, together in [
+      (good, later_good, good),
+      (good, later_bad, good),
+      (bad, later_good, later_good),
+      (bad, later_bad, down),
+      (good, None, good),
+      (None, later_good, later_good),
+      (bad, None, None),
+      (None, later_bad, None),
+      (None, None, None),
+    ]:
+      looks = [{} if finding is None else {"data": finding} for finding in (first, second)]
+      with self.subTest(first=first, second=second):
+        self.assertEqual(measure.agreed(*looks), {} if together is None else {"data": together})
 
 
 if __name__ == "__main__":

@@ -10,8 +10,12 @@ permissions:
 
 jobs:
   tests:
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        machine: [ubuntu-latest, macos-latest] # as in check.yml
+    runs-on: ${{ matrix.machine }}
     steps:
       - uses: actions/checkout@v7
       - run: python3 -m unittest discover -s tools
       - run: node --test tools/test_page.mjs
+      - run: python3 tools/measure.py
