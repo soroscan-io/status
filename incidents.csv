@@ -1,3 +1,5 @@
 part,start,end,reason,issue
 website,2026-12-27T22:59:54Z,2026-12-27T23:13:27Z,took longer than 15 seconds,2
 api,2026-12-27T23:00:09Z,2026-12-27T23:13:27Z,took longer than 15 seconds,2
+website,2026-12-28T00:29:48Z,,no connection within 15 seconds,4
+api,2026-12-28T00:30:03Z,,no connection within 15 seconds,4
