@@ -72,14 +72,28 @@ class RunTest(unittest.TestCase):
     return machine
 
   def run_once(self, moment=None, event="schedule", actor="somebody", is_published=True):
-    """One run on a machine of its own. Says whether it wants the page to be published."""
+    """One run, on one machine or on two. Says whether it wants the page to be published."""
     if moment:
       self.clock.set(moment)
     began = record.written(self.clock.now())
+    self.machines, self.printed = 0, []
+    try:
+      said = self.on_a_machine(event, actor)
+      if "first_look" in said:
+        said = self.on_a_machine(event, actor, **said)
+    except subprocess.CalledProcessError:
+      self.github.add_run(began, conclusion="failure")
+      return None
+    self.github.add_run(began, conclusion="success" if is_published else "failure")
+    return said["publish"] == "true"
+
+  def on_a_machine(self, event, actor, first_look=""):
+    self.machines += 1
     machine = self.clone()
     os.chdir(machine)
     output = machine / "output"
     environment = {
+      "FIRST_LOOK": first_look,
       "GITHUB_API_URL": self.github.url,
       "GITHUB_REPOSITORY": "soroscan-io/status",
       "GITHUB_TOKEN": "secret",
@@ -87,18 +101,15 @@ class RunTest(unittest.TestCase):
       "GITHUB_ACTOR": actor,
       "GITHUB_OUTPUT": str(output),
     }
-    with patch.dict(os.environ, environment), patch("builtins.print", self.printed):
-      try:
-        check.main()
-      except subprocess.CalledProcessError:
-        self.github.add_run(began, conclusion="failure")
-        return None
-    self.github.add_run(began, conclusion="success" if is_published else "failure")
-    return output.read_text() == "publish=true\n"
+    with patch.dict(os.environ, environment), patch("builtins.print", self.print):
+      check.main()
+    return dict(line.split("=", 1) for line in output.read_text().splitlines())
 
-  def printed(self, *texts, file=None):
+  def print(self, text, file=None):
     if file:
-      file.write(" ".join(texts) + "\n")
+      file.write(f"{text}\n")
+    else:
+      self.printed.append(text)
 
   def file(self, name):
     return git(self.origin, "show", f"main:{name}").split("\n")[1:]
@@ -150,6 +161,49 @@ class IncidentTest(RunTest):
     self.soroscan.answers["/status"] = [self.soroscan.status(age=700), self.soroscan.status()]
     self.run_once()
     self.assertEqual((self.file("incidents.csv"), self.github.issues), ([], []))
+
+  def test_what_only_the_first_machine_sees_is_not_down(self):
+    self.run_once(event="push")
+    self.soroscan.answers["/"] = [fakes.cut_off] * measure.TRIES + [fakes.page()]
+    self.assertFalse(self.run_once("2026-12-29T10:08:00Z"))
+    self.assertEqual(self.printed, [f"::notice::website: {GONE} on the first machine, but this one got through"])
+    self.assertEqual((self.file("incidents.csv"), self.github.issues), ([], []))
+
+  def test_what_only_the_second_machine_sees_is_not_down(self):
+    self.soroscan.answers["/"] = [fakes.cut_off]
+    self.soroscan.answers["/status"] = [self.soroscan.status()] * measure.TRIES + [fakes.cut_off]
+    self.run_once()
+    self.assertEqual(self.file("incidents.csv"), [f"website,2026-12-29T10:03:00Z,,{GONE},1"])
+
+  def test_down_since_the_first_try_for_the_reason_of_the_last_one(self):
+    self.soroscan.answers["/"] = [fakes.cut_off] * measure.TRIES + [fakes.page(code=502)]
+    self.run_once()
+    self.assertEqual(self.file("incidents.csv"), ["website,2026-12-29T10:03:00Z,,answered with error 502,1"])
+
+  def test_a_second_machine_only_looks_at_something_new(self):
+    self.run_once(event="push")
+    self.assertEqual(self.machines, 1)
+    self.soroscan.answers["/"] = [fakes.cut_off]
+    self.run_once("2026-12-29T10:08:00Z")
+    self.assertEqual(self.machines, 2)
+    self.run_once("2026-12-29T10:13:00Z")
+    self.assertEqual(self.machines, 1)
+    self.soroscan.works()
+    self.run_once("2026-12-29T10:18:00Z")
+    self.assertEqual(self.machines, 1)
+
+  def test_the_second_machine_also_writes_down_what_the_first_one_saw_working(self):
+    self.soroscan.answers["/"] = [fakes.cut_off]
+    self.run_once()
+    self.soroscan.answers = {**self.soroscan.answers, "/": [fakes.page()], "/status": [fakes.cut_off]}
+    self.run_once("2026-12-29T10:08:00Z")
+    self.assertEqual(
+      self.file("incidents.csv"),
+      [
+        f"website,2026-12-29T10:03:00Z,2026-12-29T10:08:00Z,{GONE},1",
+        f"api,2026-12-29T10:08:00Z,,{GONE},2",
+      ],
+    )
 
   def test_one_issue_for_what_goes_down_together(self):
     self.soroscan.is_gone()

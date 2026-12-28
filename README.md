@@ -14,9 +14,9 @@ This repository measures it, keeps the record, and publishes the page. All of th
 
 Every five minutes or so [a workflow](.github/workflows/check.yml) asks for all three. GitHub can start it by a timer, but is often hours late with that. So each run starts the next one after a break of four minutes, and the timer only begins again when that broke off.
 
-Something is down when three tries in a row fail, 20 seconds apart. An answer that takes longer than 15 seconds, that is not what it should be, or that sends to another address is a failed try.
+Something is down when three tries in a row fail on one machine, 20 seconds apart, and right after that three more on a second machine that stands somewhere else. An answer that takes longer than 15 seconds, that is not what it should be, or that sends to another address is a failed try.
 
-It is down from the first of the three failed tries until the first check that finds it working again. In truth both happened a little earlier, by up to the time between two checks.
+It is down from the first failed try until the first check that finds it working again. In truth both happened a little earlier, by up to the time between two checks.
 
 You can look for yourself, with nothing but Python:
 
@@ -32,7 +32,7 @@ python3 tools/measure.py
 | --- | --- |
 | `part` | `website`, `api` or `data` |
 | `start`, `end` | from when until when, in UTC; there is no `end` as long as it lasts |
-| `reason` | what came back at the third try |
+| `reason` | what came back at the last try |
 | `issue` | the number of the [issue](https://github.com/soroscan-io/status/issues?q=label%3Adown) about it |
 
 [days.csv](days.csv) has a line for each day that is over, in UTC:
@@ -54,9 +54,9 @@ Choose Watch, Custom, Issues at the top of this repository. Whenever something g
 
 ## What it cannot see
 
-- What happens between two checks. Something that is down for only a few minutes can go unnoticed, and less than 40 seconds always does.
+- What happens between two checks. Something that is down for only a few minutes can go unnoticed, and less than 80 seconds always does.
 - Anything while GitHub itself has trouble. Then checks come late or not at all, so the number of checks stands beside every day.
-- Whether it works from where you are. The checks ask from the machines of GitHub only, which stand in the networks of Microsoft and Amazon. When the way from there to Soroscan is cut, that counts as down, even if everybody else can reach it. The log of a check says in which region its machine stood. The first line of the page asks from your own browser instead, but a browser does not tell a page whether another website answered with an error. For that it relies on the last check.
+- Whether it works from where you are. The checks ask from the machines of GitHub only, which stand in the networks of Microsoft and Amazon. When one of them cannot reach Soroscan but the second one can, that does not count as down, and only a notice in that check says so. When neither can, it counts, even if everybody else can reach it. The log of a check says in which region its machine stood, and also its address when it could not reach Soroscan. The first line of the page asks from your own browser instead, but a browser does not tell a page whether another website answered with an error. For that it relies on the last check.
 - Whether everything on the website is right. It looks whether the pages, the API and new data are there, and not at every number.
 
 GitHub deletes its list of runs after 90 days. From then on the number of checks of a day stands only here.

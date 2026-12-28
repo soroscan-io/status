@@ -71,11 +71,15 @@ def updated(incidents, found):
     works_again = not incident.end and finding is not None and not finding.problem
     result.append(incident._replace(end=written(finding.at)) if works_again else incident)
 
-  known = {incident.part for incident in incidents if not incident.end}
-  for part, finding in found.items():
-    if finding.problem and part not in known:
-      result.append(Incident(part, written(finding.at), "", finding.problem, ""))
+  for part in newly_down(incidents, found):
+    result.append(Incident(part, written(found[part].at), "", found[part].problem, ""))
   return result
+
+
+def newly_down(incidents, found):
+  """The parts that are down and do not stand in the record yet."""
+  known = {incident.part for incident in incidents if not incident.end}
+  return [part for part, finding in found.items() if finding.problem and part not in known]
 
 
 def midnight(day):

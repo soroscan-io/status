@@ -173,6 +173,22 @@ def measure():
   return {**good, **down}
 
 
+def agreed(first, second):
+  """What two machines found out, one after the other.
+
+  A part works when one of them got through, and is down when none did.
+  """
+  found = {}
+  for part in PARTS:
+    looks = [look[part] for look in (first, second) if part in look]
+    good = [finding for finding in looks if not finding.problem]
+    if good:
+      found[part] = good[0]
+    elif len(looks) == 2:
+      found[part] = looks[1]._replace(at=looks[0].at)
+  return found
+
+
 if __name__ == "__main__":
   findings = measure()
   for name in PARTS:
