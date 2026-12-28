@@ -3,3 +3,5 @@ website,2026-12-27T22:59:54Z,2026-12-27T23:13:27Z,took longer than 15 seconds,2
 api,2026-12-27T23:00:09Z,2026-12-27T23:13:27Z,took longer than 15 seconds,2
 website,2026-12-28T00:29:48Z,2026-12-28T00:36:32Z,no connection within 15 seconds,4
 api,2026-12-28T00:30:03Z,2026-12-28T00:36:33Z,no connection within 15 seconds,4
+website,2026-12-28T01:34:53Z,,no connection within 15 seconds,5
+api,2026-12-28T01:35:08Z,,no connection within 15 seconds,5
