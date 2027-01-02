@@ -4,3 +4,4 @@ date,checks,measured_seconds,website_down_seconds,api_down_seconds,data_down_sec
 2026-12-29,261,86400,0,0,0
 2026-12-30,216,70464,0,0,0
 2026-12-31,296,86400,0,0,0
+2027-01-01,305,86400,0,0,0
